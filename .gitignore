@@ -206,8 +206,8 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Data files
-data/
+# Data files (only root data directory, not weather_classification/data)
+/data/
 *.csv
 *.json
 *.h5
@@ -215,9 +215,9 @@ data/
 *.zip
 *.tar.gz
 
-# Model files
-models/
-checkpoints/
+# Model files (only root models directory)
+/models/
+/checkpoints/
 *.pth
 *.ckpt
 *.pt
