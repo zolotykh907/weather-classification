@@ -128,7 +128,15 @@ def log_hyperparameters(mlflow_logger: MLFlowLogger, cfg: DictConfig) -> None:
     mlflow_logger.experiment.log_param(mlflow_logger.run_id, "git_commit_id", commit_id)
 
     config_dict = OmegaConf.to_container(cfg, resolve=True)
-    flat_config = _flatten_dict(config_dict)
+    if not isinstance(config_dict, dict):
+        logger.warning(
+            f"Expected dict from OmegaConf.to_container, got {type(config_dict)}"
+        )
+        return
+
+    # Cast to the expected type for type checker
+    config_dict_typed: dict[str, Any] = config_dict  # type: ignore[assignment]
+    flat_config = _flatten_dict(config_dict_typed)
 
     for key, value in flat_config.items():
         value_str = str(value)
