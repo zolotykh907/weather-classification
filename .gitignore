@@ -182,9 +182,9 @@ cython_debug/
 .abstra/
 
 # Visual Studio Code
-#  Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore 
+#  Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore
 #  that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
-#  and can be added to the global gitignore or merged into this file. However, if you prefer, 
+#  and can be added to the global gitignore or merged into this file. However, if you prefer,
 #  you could uncomment the following to ignore the entire vscode folder
 # .vscode/
 
@@ -205,3 +205,44 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Data files
+data/
+*.csv
+*.json
+*.h5
+*.hdf5
+*.zip
+*.tar.gz
+
+# Model files
+models/
+checkpoints/
+*.pth
+*.ckpt
+*.pt
+*.bin
+*.onnx
+*.pb
+*.tflite
+*.engine
+
+# MLflow
+mlruns/
+mlartifacts/
+
+# DVC
+.dvc/tmp/
+.dvc/cache/
+
+# Plots and visualizations
+plots/*.png
+plots/*.jpg
+plots/*.jpeg
+plots/*.pdf
+plots/*.svg
+
+# Keep directory structure but ignore content
+!plots/.gitkeep
+!data/.gitkeep
+!models/.gitkeep
