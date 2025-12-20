@@ -31,11 +31,20 @@ class WeatherDataset(Dataset):
 
         self.samples: list[tuple[Path, int]] = []
         for class_name in classes:
+            # Try lowercase first (preferred)
             class_dir = self.data_dir / class_name
-            if not class_dir.exists():
+            # Try capitalized (original Kaggle dataset naming)
+            class_dir_capitalized = self.data_dir / class_name.capitalize()
+
+            # Use whichever exists
+            if class_dir.exists():
+                active_class_dir = class_dir
+            elif class_dir_capitalized.exists():
+                active_class_dir = class_dir_capitalized
+            else:
                 continue
 
-            for img_path in class_dir.glob("*"):
+            for img_path in active_class_dir.glob("*"):
                 if img_path.suffix.lower() in [".jpg", ".jpeg", ".png"]:
                     self.samples.append((img_path, self.class_to_idx[class_name]))
 
