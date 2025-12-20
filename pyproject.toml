@@ -29,6 +29,9 @@ dev = [
     "pytest-cov>=4.1.0",
     "pytest-xdist>=3.3.1",
 ]
+kaggle = [
+    "kaggle>=1.6.0",
+]
 
 [project.scripts]
 weather-train = "weather_classification.commands:train"
