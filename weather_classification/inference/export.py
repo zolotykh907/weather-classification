@@ -12,6 +12,12 @@ def export_to_onnx(
     checkpoint_path: Path,
     onnx_path: Path,
     input_shape: tuple[int, int, int, int] = (1, 3, 224, 224),
+    opset_version: int = 14,
+    do_constant_folding: bool = True,
+    input_names: list[str] | None = None,
+    output_names: list[str] | None = None,
+    dynamic_axes: dict | None = None,
+    verify: bool = True,
 ) -> None:
     """
     Export PyTorch model to ONNX format.
@@ -20,7 +26,22 @@ def export_to_onnx(
         checkpoint_path: Path to PyTorch checkpoint
         onnx_path: Path to save ONNX model
         input_shape: Input tensor shape (batch_size, channels, height, width)
+        opset_version: ONNX opset version
+        do_constant_folding: Enable constant folding optimization
+        input_names: Names for input tensors
+        output_names: Names for output tensors
+        dynamic_axes: Dynamic axes configuration
+        verify: Whether to verify the exported model
     """
+    if input_names is None:
+        input_names = ["input"]
+    if output_names is None:
+        output_names = ["output"]
+    if dynamic_axes is None:
+        dynamic_axes = {
+            "input": {0: "batch_size"},
+            "output": {0: "batch_size"},
+        }
     checkpoint_path = Path(checkpoint_path)
     onnx_path = Path(onnx_path)
     onnx_path.parent.mkdir(parents=True, exist_ok=True)
@@ -69,26 +90,24 @@ def export_to_onnx(
         dummy_input,
         str(onnx_path),
         export_params=True,
-        opset_version=14,
-        do_constant_folding=True,
-        input_names=["input"],
-        output_names=["output"],
-        dynamic_axes={
-            "input": {0: "batch_size"},
-            "output": {0: "batch_size"},
-        },
+        opset_version=opset_version,
+        do_constant_folding=do_constant_folding,
+        input_names=input_names,
+        output_names=output_names,
+        dynamic_axes=dynamic_axes,
     )
 
     print(f"Model exported to ONNX: {onnx_path}")
 
     # Verify ONNX model
-    try:
-        import onnx
+    if verify:
+        try:
+            import onnx
 
-        onnx_model = onnx.load(str(onnx_path))
-        onnx.checker.check_model(onnx_model)
-        print("ONNX model verified successfully!")
-    except ImportError:
-        print("Warning: onnx package not available, skipping verification")
-    except Exception as e:
-        print(f"Warning: ONNX model verification failed: {e}")
+            onnx_model = onnx.load(str(onnx_path))
+            onnx.checker.check_model(onnx_model)
+            print("ONNX model verified successfully!")
+        except ImportError:
+            print("Warning: onnx package not available, skipping verification")
+        except Exception as e:
+            print(f"Warning: ONNX model verification failed: {e}")

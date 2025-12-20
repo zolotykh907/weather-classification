@@ -164,14 +164,20 @@ class WeatherDataModule(pl.LightningDataModule):
             msg = "Setup must be called before creating dataloaders"
             raise RuntimeError(msg)
 
+        shuffle_train = getattr(self.cfg.data, "shuffle_train", True)
+        drop_last = getattr(self.cfg.data, "drop_last", True)
+        persistent_workers = getattr(
+            self.cfg.data, "persistent_workers", self.num_workers > 0
+        )
+
         return DataLoader(
             self.train_dataset,
             batch_size=self.batch_size,
-            shuffle=True,
+            shuffle=shuffle_train,
             num_workers=self.num_workers,
             pin_memory=self.pin_memory,
-            persistent_workers=self.num_workers > 0,
-            drop_last=True,
+            persistent_workers=persistent_workers if self.num_workers > 0 else False,
+            drop_last=drop_last,
         )
 
     def val_dataloader(self) -> DataLoader:
@@ -185,13 +191,17 @@ class WeatherDataModule(pl.LightningDataModule):
             msg = "Setup must be called before creating dataloaders"
             raise RuntimeError(msg)
 
+        persistent_workers = getattr(
+            self.cfg.data, "persistent_workers", self.num_workers > 0
+        )
+
         return DataLoader(
             self.val_dataset,
             batch_size=self.batch_size,
             shuffle=False,
             num_workers=self.num_workers,
             pin_memory=self.pin_memory,
-            persistent_workers=self.num_workers > 0,
+            persistent_workers=persistent_workers if self.num_workers > 0 else False,
         )
 
     def test_dataloader(self) -> DataLoader:
@@ -205,13 +215,17 @@ class WeatherDataModule(pl.LightningDataModule):
             msg = "Setup must be called before creating dataloaders"
             raise RuntimeError(msg)
 
+        persistent_workers = getattr(
+            self.cfg.data, "persistent_workers", self.num_workers > 0
+        )
+
         return DataLoader(
             self.test_dataset,
             batch_size=self.batch_size,
             shuffle=False,
             num_workers=self.num_workers,
             pin_memory=self.pin_memory,
-            persistent_workers=self.num_workers > 0,
+            persistent_workers=persistent_workers if self.num_workers > 0 else False,
         )
 
     def teardown(self) -> None:

@@ -1,0 +1,26 @@
+# Inference configuration
+
+# Input settings
+input:
+  image: null # Path to single image (overridable via CLI)
+  image_dir: null # Path to directory with images (overridable via CLI)
+
+# Model settings
+model:
+  checkpoint: null # Path to PyTorch checkpoint (overridable via CLI)
+  onnx_model: null # Path to ONNX model (overridable via CLI)
+
+# Preprocessing
+preprocessing:
+  image_size: 224
+  mean: [0.485, 0.456, 0.406] # ImageNet normalization
+  std: [0.229, 0.224, 0.225]
+
+# Output settings
+output:
+  json_path: null # Path to save predictions JSON (optional)
+  print_results: true # Print results to console
+
+# Runtime settings
+device: auto # 'auto', 'cuda', 'cpu'
+batch_size: 1 # Batch size for inference

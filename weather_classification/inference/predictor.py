@@ -11,21 +11,31 @@ import torch
 from weather_classification.models.classifier import WeatherClassifier
 from weather_classification.preprocessing.transforms import get_inference_transforms
 
-CLASS_NAMES = ["cloudy", "rain", "shine", "sunrise"]
-
 
 class PyTorchPredictor:
     """Predictor using PyTorch checkpoint."""
 
-    def __init__(self, checkpoint_path: Path) -> None:
+    def __init__(
+        self,
+        checkpoint_path: Path,
+        image_size: int = 224,
+        mean: list[float] | None = None,
+        std: list[float] | None = None,
+        class_names: list[str] | None = None,
+    ) -> None:
         """
         Initialize PyTorch predictor.
 
         Args:
             checkpoint_path: Path to model checkpoint
+            image_size: Image size for preprocessing
+            mean: Normalization mean values
+            std: Normalization std values
+            class_names: List of class names
         """
         self.checkpoint_path = Path(checkpoint_path)
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.class_names = class_names or ["cloudy", "rain", "shine", "sunrise"]
 
         # Load model
         self.model = WeatherClassifier.load_from_checkpoint(
@@ -35,7 +45,11 @@ class PyTorchPredictor:
         self.model.to(self.device)
 
         # Setup transforms
-        self.transform = get_inference_transforms()
+        self.transform = get_inference_transforms(
+            image_size=image_size,
+            mean=mean,
+            std=std,
+        )
 
     def predict(self, image_path: Path) -> dict:
         """
@@ -58,10 +72,12 @@ class PyTorchPredictor:
             confidence, predicted = torch.max(probabilities, 1)
 
         # Format results
-        predicted_class = CLASS_NAMES[predicted.item()]
+        predicted_class = self.class_names[predicted.item()]
         all_probabilities = {
             class_name: float(prob)
-            for class_name, prob in zip(CLASS_NAMES, probabilities[0].cpu().numpy())
+            for class_name, prob in zip(
+                self.class_names, probabilities[0].cpu().numpy()
+            )
         }
 
         return {
@@ -87,14 +103,26 @@ class PyTorchPredictor:
 class ONNXPredictor:
     """Predictor using ONNX model."""
 
-    def __init__(self, onnx_path: Path) -> None:
+    def __init__(
+        self,
+        onnx_path: Path,
+        image_size: int = 224,
+        mean: list[float] | None = None,
+        std: list[float] | None = None,
+        class_names: list[str] | None = None,
+    ) -> None:
         """
         Initialize ONNX predictor.
 
         Args:
             onnx_path: Path to ONNX model
+            image_size: Image size for preprocessing
+            mean: Normalization mean values
+            std: Normalization std values
+            class_names: List of class names
         """
         self.onnx_path = Path(onnx_path)
+        self.class_names = class_names or ["cloudy", "rain", "shine", "sunrise"]
 
         # Create ONNX runtime session
         self.session = ort.InferenceSession(
@@ -105,7 +133,11 @@ class ONNXPredictor:
         self.input_name = self.session.get_inputs()[0].name
 
         # Setup transforms
-        self.transform = get_inference_transforms()
+        self.transform = get_inference_transforms(
+            image_size=image_size,
+            mean=mean,
+            std=std,
+        )
 
     def predict(self, image_path: Path) -> dict:
         """
@@ -136,10 +168,10 @@ class ONNXPredictor:
         confidence = float(probabilities[0][predicted])
 
         # Format results
-        predicted_class = CLASS_NAMES[predicted]
+        predicted_class = self.class_names[predicted]
         all_probabilities = {
             class_name: float(prob)
-            for class_name, prob in zip(CLASS_NAMES, probabilities[0])
+            for class_name, prob in zip(self.class_names, probabilities[0])
         }
 
         return {

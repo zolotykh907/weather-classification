@@ -2,6 +2,8 @@ defaults:
   - data: default
   - model: default
   - training: default
+  - inference: default
+  - export: default
   - _self_
 
 # Paths

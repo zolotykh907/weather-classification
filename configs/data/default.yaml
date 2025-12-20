@@ -18,6 +18,9 @@ splits:
 batch_size: 32
 num_workers: 4
 pin_memory: true
+persistent_workers: true  # Keep workers alive between epochs (requires num_workers > 0)
+drop_last: true  # Drop last incomplete batch in training
+shuffle_train: true  # Shuffle training data
 
 # Image preprocessing
 image:

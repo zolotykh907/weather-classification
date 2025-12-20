@@ -46,98 +46,116 @@ def train(cfg: DictConfig) -> None:
 
 
 @hydra.main(version_base=None, config_path=_CONFIG_DIR, config_name="config")
-def infer(_cfg: DictConfig) -> None:
+def infer(cfg: DictConfig) -> None:
     """
     Run inference on images.
 
     Args:
-        _cfg: Hydra configuration (unused, kept for compatibility)
+        cfg: Hydra configuration
     """
-    import sys
+    # Support short-hand syntax (image=, checkpoint=) alongside full paths
+    # Get image path
+    image_path = cfg.inference.input.image or (
+        cfg.get("image") if hasattr(cfg, "get") else getattr(cfg, "image", None)
+    )
+    image_dir_path = cfg.inference.input.image_dir or (
+        cfg.get("image_dir") if hasattr(cfg, "get") else getattr(cfg, "image_dir", None)
+    )
 
-    image_path = None
-    image_dir = None
-    checkpoint = None
-    onnx_model = None
-    output_json = None
+    # Get model path
+    checkpoint_path = cfg.inference.model.checkpoint or (
+        cfg.get("checkpoint")
+        if hasattr(cfg, "get")
+        else getattr(cfg, "checkpoint", None)
+    )
+    onnx_model_path = cfg.inference.model.onnx_model or (
+        cfg.get("onnx_model")
+        if hasattr(cfg, "get")
+        else getattr(cfg, "onnx_model", None)
+    )
 
-    args = sys.argv[1:]
-    i = 0
-    while i < len(args):
-        if args[i].startswith("--image="):
-            image_path = Path(args[i].split("=", 1)[1])
-        elif args[i].startswith("--image-dir="):
-            image_dir = Path(args[i].split("=", 1)[1])
-        elif args[i].startswith("--checkpoint="):
-            checkpoint = Path(args[i].split("=", 1)[1])
-        elif args[i].startswith("--onnx-model="):
-            onnx_model = Path(args[i].split("=", 1)[1])
-        elif args[i].startswith("--output="):
-            output_json = Path(args[i].split("=", 1)[1])
-        i += 1
+    # Get output path
+    output_json_path = cfg.inference.output.json_path or (
+        cfg.get("output") if hasattr(cfg, "get") else getattr(cfg, "output", None)
+    )
 
-    if not image_path and not image_dir:
-        print("Error: Please provide either --image=path or --image-dir=path")
-        sys.exit(1)
+    # Validate input
+    if not image_path and not image_dir_path:
+        raise ValueError(
+            "Please provide either image= or image_dir=\n"
+            "Example: weather-infer image=path/to/image.jpg checkpoint=path/to/checkpoint.ckpt"
+        )
 
-    if not checkpoint and not onnx_model:
-        print("Error: Please provide either --checkpoint=path or --onnx-model=path")
-        sys.exit(1)
+    if not checkpoint_path and not onnx_model_path:
+        raise ValueError(
+            "Please provide either checkpoint= or onnx_model=\n"
+            "Example: weather-infer image=path/to/image.jpg checkpoint=models/checkpoints/best.ckpt"
+        )
 
+    # Collect image paths
     image_paths = []
     if image_path:
-        image_paths = [image_path]
-    elif image_dir:
+        image_paths = [Path(image_path)]
+    elif image_dir_path:
+        image_dir = Path(image_dir_path)
         for ext in ["*.jpg", "*.jpeg", "*.png"]:
             image_paths.extend(image_dir.glob(ext))
             image_paths.extend(image_dir.glob(ext.upper()))
 
     if not image_paths:
-        print(f"Error: No images found in {image_dir}")
-        sys.exit(1)
+        raise ValueError(f"No images found in {image_dir_path}")
 
-    if onnx_model:
-        print(f"Using ONNX model: {onnx_model}")
-        predictor = ONNXPredictor(onnx_model)
-    elif checkpoint:
-        print(f"Using PyTorch checkpoint: {checkpoint}")
-        predictor = PyTorchPredictor(checkpoint)
+    # Create predictor
+    if onnx_model_path:
+        print(f"Using ONNX model: {onnx_model_path}")
+        predictor = ONNXPredictor(
+            onnx_path=Path(onnx_model_path),
+            image_size=cfg.inference.preprocessing.image_size,
+            mean=cfg.inference.preprocessing.mean,
+            std=cfg.inference.preprocessing.std,
+            class_names=cfg.data.dataset.classes,
+        )
+    elif checkpoint_path:
+        print(f"Using PyTorch checkpoint: {checkpoint_path}")
+        predictor = PyTorchPredictor(
+            checkpoint_path=Path(checkpoint_path),
+            image_size=cfg.inference.preprocessing.image_size,
+            mean=cfg.inference.preprocessing.mean,
+            std=cfg.inference.preprocessing.std,
+            class_names=cfg.data.dataset.classes,
+        )
     else:
-        print("Error: No valid model path provided")
-        sys.exit(1)
+        raise ValueError("No valid model path provided")
 
+    # Run inference
     print(f"Running inference on {len(image_paths)} images...")
     predictions = predictor.predict_batch(image_paths)
 
-    print_predictions(predictions)
+    # Print results
+    if cfg.inference.output.print_results:
+        print_predictions(predictions)
 
-    if output_json:
-        save_predictions(predictions, output_json)
+    # Save results
+    if output_json_path:
+        save_predictions(predictions, Path(output_json_path))
 
 
 @hydra.main(version_base=None, config_path=_CONFIG_DIR, config_name="config")
 def prepare_production(cfg: DictConfig) -> None:
     """
-    Prepare model for production deployment.
+    Prepare model for production deployment by exporting to ONNX.
 
     Args:
         cfg: Hydra configuration
     """
-    import sys
-
+    # Determine checkpoint path
+    # Support both 'checkpoint=' and 'export.checkpoint=' syntax
     checkpoint = None
-    output_dir = None
-
-    args = sys.argv[1:]
-    i = 0
-    while i < len(args):
-        if args[i].startswith("--checkpoint="):
-            checkpoint = Path(args[i].split("=", 1)[1])
-        elif args[i].startswith("--output-dir="):
-            output_dir = Path(args[i].split("=", 1)[1])
-        i += 1
-
-    if not checkpoint:
+    if cfg.export.checkpoint:
+        checkpoint = Path(cfg.export.checkpoint)
+    elif hasattr(cfg, "checkpoint") and cfg.checkpoint:
+        checkpoint = Path(cfg.checkpoint)
+    else:
         # Try to find latest checkpoint
         checkpoint_dir = Path(cfg.paths.models_dir) / "checkpoints"
         if checkpoint_dir.exists():
@@ -147,20 +165,42 @@ def prepare_production(cfg: DictConfig) -> None:
                 print(f"Using latest checkpoint: {checkpoint}")
 
     if not checkpoint:
-        print("Error: Please provide --checkpoint=path or train a model first")
-        sys.exit(1)
+        raise ValueError(
+            "Please provide checkpoint= or train a model first\n"
+            "Example: weather-prepare checkpoint=models/checkpoints/best.ckpt"
+        )
 
-    if not output_dir:
+    # Determine output directory
+    if cfg.export.output_dir:
+        output_dir = Path(cfg.export.output_dir)
+    else:
         output_dir = Path(cfg.paths.models_dir)
 
-    onnx_path = output_dir / "weather_classifier.onnx"
+    # Export to ONNX
+    onnx_path = output_dir / cfg.export.model_name
     print(f"Exporting model to ONNX: {onnx_path}")
-    export_to_onnx(checkpoint, onnx_path)
+
+    from omegaconf import OmegaConf
+
+    # Convert OmegaConf to native Python types
+    dynamic_axes = OmegaConf.to_container(cfg.export.onnx.dynamic_axes, resolve=True)
+
+    export_to_onnx(
+        checkpoint_path=checkpoint,
+        onnx_path=onnx_path,
+        input_shape=tuple(cfg.export.onnx.input_shape),
+        opset_version=cfg.export.onnx.opset_version,
+        do_constant_folding=cfg.export.onnx.do_constant_folding,
+        input_names=list(cfg.export.input_names),
+        output_names=list(cfg.export.output_names),
+        dynamic_axes=dynamic_axes,
+        verify=cfg.export.verify_onnx,
+    )
 
     print("\nProduction preparation complete!")
     print(f"ONNX model saved to: {onnx_path}")
     print("\nTo use the ONNX model for inference:")
-    print(f"  weather-infer --image=path/to/image.jpg --onnx-model={onnx_path}")
+    print(f"  weather-infer image=path/to/image.jpg onnx_model={onnx_path}")
 
 
 if __name__ == "__main__":
