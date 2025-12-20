@@ -246,3 +246,19 @@ plots/*.svg
 !plots/.gitkeep
 !data/.gitkeep
 !models/.gitkeep
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# MLflow
+mlflow.db
+mlruns/
+
+# Hydra outputs
+outputs/
+multirun/
+
+# Kaggle temp downloads
+temp_kaggle_download/
