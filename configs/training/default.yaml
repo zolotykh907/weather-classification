@@ -1,0 +1,35 @@
+# Training loop
+max_epochs: 30
+gradient_clip_val: 1.0
+accumulate_grad_batches: 1
+
+# Hardware
+accelerator: auto
+devices: auto
+
+# Precision
+precision: 32
+
+# Logging
+log_every_n_steps: 10
+
+# Validation
+check_val_every_n_epoch: 1
+val_check_interval: 1.0
+
+# Early stopping
+early_stopping:
+  enabled: true
+  monitor: val_loss
+  patience: 10
+  mode: min
+
+# Callbacks
+callbacks:
+  model_checkpoint: true
+  early_stopping: true
+  learning_rate_monitor: true
+
+# Reproducibility
+deterministic: false # Set to true for full reproducibility (slower)
+benchmark: true # Set to false for full reproducibility

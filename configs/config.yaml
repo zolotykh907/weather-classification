@@ -1,0 +1,19 @@
+defaults:
+  - data: default
+  - model: default
+  - training: default
+  - _self_
+
+# Paths
+paths:
+  data_dir: data
+  models_dir: models
+  plots_dir: plots
+
+# MLflow settings
+mlflow:
+  tracking_uri: http://127.0.0.1:8080
+  experiment_name: weather-classification
+
+# Random seed for reproducibility
+seed: 42
