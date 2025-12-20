@@ -17,6 +17,7 @@ from pytorch_lightning.loggers import MLFlowLogger
 
 from weather_classification.data.datamodule import WeatherDataModule
 from weather_classification.models.classifier import WeatherClassifier
+from weather_classification.training.callbacks import PlotMetricsCallback
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +113,12 @@ def setup_callbacks(cfg: DictConfig, checkpoint_dir: Path) -> list[pl.Callback]:
         lr_monitor = LearningRateMonitor(logging_interval="epoch")
         callbacks.append(lr_monitor)
         logger.info("LearningRateMonitor enabled")
+
+    # Plot metrics callback
+    plots_dir = Path(cfg.paths.plots_dir)
+    plot_callback = PlotMetricsCallback(plots_dir=plots_dir)
+    callbacks.append(plot_callback)
+    logger.info(f"PlotMetricsCallback enabled, plots will be saved to: {plots_dir}")
 
     return callbacks
 
@@ -306,5 +313,12 @@ def train_model(cfg: DictConfig) -> tuple[pl.Trainer, WeatherClassifier]:
         mlflow_logger.experiment.log_param(
             mlflow_logger.run_id, "best_model_path", best_model_path
         )
+
+    # Properly close MLflow run
+    try:
+        mlflow.end_run()
+        logger.info("MLflow run ended successfully")
+    except Exception as e:
+        logger.warning(f"Failed to end MLflow run cleanly: {e}")
 
     return trainer, model
