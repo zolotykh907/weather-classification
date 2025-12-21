@@ -3,6 +3,17 @@
 Многоклассовая классификация погодных условий по изображениям с использованием
 нейросетей.
 
+## Содержание
+
+- [Описание проекта](#описание-проекта)
+- [Установка](#установка)
+- [Использование CLI](#использование-cli)
+- [Обучение](#обучение)
+- [Экспорт моделей](#экспорт-моделей)
+- [Инференс](#инференс)
+- [Структура проекта](#структура-проекта)
+- [Разработка](#разработка)
+
 ## Описание проекта
 
 ### Обзор
@@ -51,7 +62,7 @@
 
 На основе характеристик набора данных и архитектуры модели:
 
-- Целевая точность: >85% на тестовом наборе
+- Точность: >85% на тестовом наборе
 - Сбалансированная производительность по всем классам погоды
 - Быстрое время инференса, подходящее для приложений реального времени
 
@@ -159,24 +170,40 @@ data/
 2. Если данных нет - выполняется `dvc pull`
 3. Если DVC не настроен - автоматическая загрузка через Kaggle API
 
+## Использование CLI
+
+Проект поддерживает два синтаксиса для переопределения параметров конфигурации:
+
+### Рекомендуемый синтаксис (полный путь)
+
+Переопределение существующих параметров через их полный путь в конфигурации:
+
+```bash
+weather-train data.batch_size=64 model.optimizer.learning_rate=0.0001
+weather-infer inference.input.image=path/to/image.jpg inference.model.onnx_model=model.onnx
+```
+
+### Альтернативный синтаксис (с префиксом +)
+
+Добавление новых параметров или более короткая запись с префиксом `+`:
+
+```bash
+weather-train +experiment_name="my_experiment"
+weather-infer +image=path/to/image.jpg +onnx_model=model.onnx
+```
+
 ## Обучение
 
 ### Базовое обучение
 
-Для обучения модели с конфигурацией по умолчанию:
-
-```bash
-weather-train
-```
-
-**ВАЖНО:** Перед запуском обучения необходимо запустить MLflow tracking server:
+**ВАЖНО:** Перед запуском обучения необходимо запустить MLflow сервер:
 
 ```bash
 # Запустите MLflow server (в отдельном терминале)
 mlflow server --host 127.0.0.1 --port 8080
-
-# Откройте браузер по адресу http://127.0.0.1:8080
 ```
+
+Откройте браузер по адресу http://127.0.0.1:8080
 
 После запуска обучения вы сможете просматривать метрики в реальном времени.
 
@@ -184,30 +211,47 @@ mlflow server --host 127.0.0.1 --port 8080
 
 - Потери на обучении и валидации
 - Точность на обучении и валидации
-- Расписание скорости обучения
 - Метрики по классам (Precision, Recall, F1-score)
+
+Для обучения модели с конфигурацией по умолчанию:
+
+```bash
+weather-train
+```
 
 ### Обучение с пользовательской конфигурацией
 
 Вы можете переопределить гиперпараметры по умолчанию, используя синтаксис Hydra:
 
 ```bash
-# Изменить размер батча и скорость обучения
-weather-train data.batch_size=64 model.learning_rate=0.0001
+# Изменить размер батча и скорость обучения (рекомендуемый синтаксис)
+weather-train data.batch_size=64 model.optimizer.learning_rate=0.0001
 
-# Изменить кол-во эпох
+# Изменить количество эпох
 weather-train training.max_epochs=50
+
+# Изменить архитектуру модели
+weather-train model.backbone=resnet34
+
+# Комбинация нескольких параметров
+weather-train data.batch_size=64 training.max_epochs=50 model.optimizer.learning_rate=0.0001
+
+# Альтернативный синтаксис с префиксом + (для новых параметров)
+weather-train +custom_param=value
+weather-train +experiment_name="my_experiment"
 ```
 
 ### Файлы конфигурации
 
 Все конфигурации хранятся в директории `configs/`:
 
-- `configs/data.yaml`: Настройки загрузки и предобработки данных
-- `configs/model.yaml`: Архитектура модели и гиперпараметры
-- `configs/training.yaml`: Настройки цикла обучения
 - `configs/config.yaml`: Основной конфигурационный файл, объединяющий все
   компоненты
+- `configs/data/default.yaml`: Настройки загрузки и предобработки данных
+- `configs/model/default.yaml`: Архитектура модели и гиперпараметры
+- `configs/training/default.yaml`: Настройки цикла обучения
+- `configs/inference/default.yaml`: Настройки инференса
+- `configs/export/default.yaml`: Настройки экспорта в ONNX
 
 ### Мониторинг обучения
 
@@ -227,7 +271,7 @@ weather-train training.max_epochs=50
 окончания. Если процесс зависает, проверьте, что MLflow server запущен и
 доступен.
 
-## Подготовка к продакшену
+## Экспорт моделей
 
 ### Конвертация в ONNX
 
@@ -237,14 +281,14 @@ weather-train training.max_epochs=50
 # Автоматически использует последний checkpoint
 weather-prepare
 
-# Или укажите конкретный checkpoint (короткий синтаксис)
-weather-prepare checkpoint=models/checkpoints/best.ckpt
-
-# Или полный путь через конфиг
+# Укажите конкретный checkpoint (рекомендуемый синтаксис)
 weather-prepare export.checkpoint=models/checkpoints/best.ckpt
 
 # Укажите выходную директорию (опционально)
-weather-prepare checkpoint=models/checkpoints/best.ckpt export.output_dir=custom/path
+weather-prepare export.checkpoint=models/checkpoints/best.ckpt export.output_dir=custom/path
+
+# Альтернативный короткий синтаксис с префиксом +
+weather-prepare +checkpoint=models/checkpoints/best.ckpt
 ```
 
 Это создаст файл модели ONNX `weather_classifier.onnx` в директории `models/` с
@@ -256,14 +300,20 @@ weather-prepare checkpoint=models/checkpoints/best.ckpt export.output_dir=custom
 (`configs/export/default.yaml`):
 
 ```bash
-# Изменить ONNX opset версию
-weather-prepare checkpoint=models/checkpoints/best.ckpt export.onnx.opset_version=15
+# Изменить ONNX opset версию (рекомендуемый синтаксис)
+weather-prepare export.checkpoint=models/checkpoints/best.ckpt export.onnx.opset_version=15
 
 # Изменить размер входного тензора
-weather-prepare checkpoint=models/checkpoints/best.ckpt export.onnx.input_shape=[1,3,256,256]
+weather-prepare export.checkpoint=models/checkpoints/best.ckpt export.onnx.input_shape=[1,3,256,256]
 
 # Отключить верификацию модели
-weather-prepare checkpoint=models/checkpoints/best.ckpt export.verify_onnx=false
+weather-prepare export.checkpoint=models/checkpoints/best.ckpt export.verify_onnx=false
+
+# Изменить имя выходного файла
+weather-prepare export.checkpoint=models/checkpoints/best.ckpt export.model_name=custom_model.onnx
+
+# Альтернативный синтаксис с префиксом +
+weather-prepare +checkpoint=models/checkpoints/best.ckpt +model_name=custom_model.onnx
 ```
 
 ### Артефакты модели
@@ -282,21 +332,26 @@ weather-prepare checkpoint=models/checkpoints/best.ckpt export.verify_onnx=false
 Для запуска инференса на новых изображениях:
 
 ```bash
-# Предсказание для одного изображения
-weather-infer +image=path/to/image.jpg +checkpoint=path/to/model.ckpt
+# Предсказание для одного изображения (рекомендуемый синтаксис)
+weather-infer inference.input.image=path/to/image.jpg inference.model.checkpoint=path/to/model.ckpt
 
 # Предсказание для директории изображений
-weather-infer +image-dir=path/to/images/ +checkpoint=path/to/model.ckpt
+weather-infer inference.input.image_dir=path/to/images/ inference.model.checkpoint=path/to/model.ckpt
 
 # Использование ONNX модели для более быстрого инференса
-weather-infer +image=path/to/image.jpg +onnx-model=path/to/model.onnx
+weather-infer inference.input.image=path/to/image.jpg inference.model.onnx_model=path/to/model.onnx
 
 # Сохранение результатов в JSON
-weather-infer +image=path/to/image.jpg +checkpoint=path/to/model.ckpt +output=predictions.json
+weather-infer inference.input.image=path/to/image.jpg inference.model.checkpoint=path/to/model.ckpt inference.output.json_path=predictions.json
+
+# Альтернативный синтаксис с префиксом + (добавляет новые параметры в конфиг)
+weather-infer +image=path/to/image.jpg +checkpoint=path/to/model.ckpt
+weather-infer +image_dir=path/to/images/ +onnx_model=path/to/model.onnx
 ```
 
-**Примечание:** Используйте префикс `+` перед каждым параметром, чтобы добавить
-его в конфигурацию Hydra.
+**Примечание:** Рекомендуется использовать полный путь через конфигурацию
+(`inference.input.image` и т.д.). Альтернативно можно использовать короткий
+синтаксис с префиксом `+` перед параметром.
 
 ### Формат входных данных
 
@@ -324,28 +379,74 @@ weather-infer +image=path/to/image.jpg +checkpoint=path/to/model.ckpt +output=pr
 }
 ```
 
+### Примеры использования
+
+#### Пример 1: Быстрый инференс с ONNX (короткий синтаксис)
+
+```bash
+# Предсказание для одного изображения
+weather-infer +image=models/weather_effects_composition.jpg +onnx_model=models/weather_classifier.onnx
+
+# Предсказание для директории
+weather-infer +image_dir=data/test_images/ +onnx_model=models/weather_classifier.onnx
+```
+
+#### Пример 2: Инференс с сохранением результатов (полный путь)
+
+```bash
+# С PyTorch checkpoint
+weather-infer \
+  inference.input.image=data/test_images/sample.jpg \
+  inference.model.checkpoint=models/checkpoints/best.ckpt \
+  inference.output.json_path=results/predictions.json
+
+# С ONNX моделью
+weather-infer \
+  inference.input.image_dir=data/test_images/ \
+  inference.model.onnx_model=models/weather_classifier.onnx \
+  inference.output.json_path=results/batch_predictions.json
+```
+
+#### Пример 3: Batch инференс без вывода в консоль
+
+```bash
+# Отключить вывод результатов в консоль
+weather-infer \
+  inference.input.image_dir=data/test_images/ \
+  inference.model.onnx_model=models/weather_classifier.onnx \
+  inference.output.print_results=false \
+  inference.output.json_path=results/silent_predictions.json
+```
+
 ## Структура проекта
 
 ```
 weather-classification/
-   configs/                  # Конфигурационные файлы Hydra
-      config.yaml          # Основная конфигурация
-      data.yaml            # Настройки данных
-      model.yaml           # Архитектура модели
-      training.yaml        # Параметры обучения
-   weather_classification/   # Основной пакет
-      data/                # Загрузка данных и DataModule
-      models/              # Определения моделей
-      preprocessing/       # Предобработка данных и трансформации
-      training/            # Цикл обучения и коллбэки
-      inference/           # Утилиты для инференса
-      commands.py          # Точки входа CLI
-   data/                    # Набор данных (управляется DVC)
-   models/                  # Сохраненные модели и чекпоинты
-   plots/                   # Визуализации обучения
-   .pre-commit-config.yaml  # Конфигурация pre-commit
-   pyproject.toml           # Зависимости и метаданные проекта
-   README.md
+├── configs/                      # Конфигурационные файлы Hydra
+│   ├── config.yaml              # Основная конфигурация
+│   ├── data/
+│   │   └── default.yaml         # Настройки данных
+│   ├── model/
+│   │   └── default.yaml         # Архитектура модели
+│   ├── training/
+│   │   └── default.yaml         # Параметры обучения
+│   ├── inference/
+│   │   └── default.yaml         # Настройки инференса
+│   └── export/
+│       └── default.yaml         # Настройки экспорта в ONNX
+├── weather_classification/      # Основной пакет
+│   ├── data/                    # Загрузка данных и DataModule
+│   ├── models/                  # Определения моделей
+│   ├── preprocessing/           # Предобработка данных и аугментации
+│   ├── training/                # Цикл обучения
+│   ├── inference/               # Утилиты для инференса
+│   └── commands.py              # Точки входа CLI
+├── data/                        # Набор данных (управляется DVC)
+├── models/                      # Сохраненные модели и чекпоинты
+├── plots/                       # Визуализации обучения
+├── .pre-commit-config.yaml      # Конфигурация pre-commit
+├── pyproject.toml               # Зависимости и метаданные проекта
+└── README.md
 ```
 
 ## Разработка
